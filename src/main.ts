@@ -8,7 +8,7 @@ type Settings = {
   fullBleedCover: boolean; progress: string; progressText: string; wordPenalty: number; tccPenalty: number;
 };
 type Report = { lines: number; space: number; word: number; tcc: number; forced: number; para_end: number; samples: [number, number, string][] };
-type Info = { title: string; author: string; width: number; height: number; pages: number; chapters: [string, number][]; report: Report };
+type Info = { title: string; author: string; width: number; height: number; pages: number; chapters: [string, number][]; chapterIds: number[]; report: Report };
 type Issue = { key: string; type: "encoding" | "spelling" | "unknown"; original: string; suggestions: string[]; count: number; contexts: [string, string, string, number, number][] };
 type Decision = { action: "replace" | "dictionary" | "ignore"; original: string; replacement?: string };
 type Library = { books: { title: string; author: string; path: string }[]; current: number; issues: Issue[] | null; errors?: string[] };
@@ -280,6 +280,58 @@ $("next").onclick = () => show(cur + 1);
 $<HTMLSelectElement>("chapters").onchange = (e) => show(+(e.target as HTMLSelectElement).value);
 $("overlay").onchange = () => show(cur);
 
+// ---------- in-app text fixes: chapter titles and paragraph text ----------
+/** Small modal editor; resolves to the new text, "" to restore the original, or null when cancelled. */
+function editText(title: string, value: string, hint: string, multiline: boolean): Promise<string | null> {
+  const dialog = $<HTMLDialogElement>("saved");
+  const input = multiline ? el("textarea", { value, rows: 8, lang: "th" }) : el("input", { value, lang: "th" });
+  return new Promise((resolve) => {
+    let result: string | null = null;
+    const done = (v: string | null) => { result = v; dialog.close(); };
+    dialog.onclose = () => resolve(result);
+    input.onkeydown = (e) => {
+      if (e.key === "Enter" && (!multiline || e.ctrlKey)) { e.preventDefault(); done(input.value.trim()); }
+    };
+    dialog.replaceChildren(
+      el("h2", {}, title),
+      el("p", { className: "hint" }, hint),
+      input,
+      el("div", { className: "dialog-actions" },
+        el("button", { className: "ghost", onclick: () => done("") }, "Restore original"),
+        el("span", { className: "spacer" }),
+        el("button", { onclick: () => done(null) }, "Cancel"),
+        el("button", { className: "primary", onclick: () => done(input.value.trim()) }, "Save")),
+    );
+    dialog.showModal();
+    input.focus();
+  });
+}
+
+/** Saves a title or paragraph override (plus any review decisions not applied yet, which a re-read would drop). */
+function saveOverride(kind: "title" | "edit", key: string, text: string, label: string) {
+  const own = text ? { action: kind, original: key, replacement: text } : { action: "forget", kind, original: key };
+  return applyReview([...decisions.values(), own], label);
+}
+
+$("renameChapter").onclick = async () => {
+  const sel = $<HTMLSelectElement>("chapters");
+  if (!info || sel.selectedIndex < 0) return;
+  const id = info.chapterIds[sel.selectedIndex];
+  const text = await editText("Rename chapter", sel.options[sel.selectedIndex].text, "Shown in the chapter list and the device's table of contents. Restore original goes back to the book's own title.", false);
+  if (text !== null) await saveOverride("title", String(id), text, "Renaming chapter…");
+};
+
+$("page").ondblclick = async (e) => {
+  if (!info) return;
+  const c = e.currentTarget as HTMLCanvasElement;
+  const r = c.getBoundingClientRect();
+  const y = ((e.clientY - r.top - c.clientTop) * c.height) / c.clientHeight;
+  const hit = await invoke<{ chapter: number; block: number; text: string } | null>("hit", { n: cur, y });
+  if (!hit) return status("No text there. Double-click a line of text to edit its paragraph.");
+  const text = await editText("Edit paragraph", hit.text, "Fix what the review missed. Ctrl+Enter saves. Restore original undoes your edit of this paragraph.", true);
+  if (text !== null && text !== hit.text) await saveOverride("edit", `${hit.chapter}:${hit.block}`, text, "Saving paragraph…");
+};
+
 // ---------- tabs ----------
 let tab = "preview";
 function switchTab(name: string) {
@@ -539,7 +591,7 @@ $("rvApply").onclick = () => applyReview([...decisions.values()], `Applying ${de
 
 $("rvSaved").onclick = async () => {
   if (!lib?.books.length) return;
-  const st = await invoke<{ dictionary: string[]; ignore: string[]; replace: Record<string, string> }>("review_store");
+  const st = await invoke<{ dictionary: string[]; ignore: string[]; replace: Record<string, string>; titles: Record<string, string>; edits: Record<string, string> }>("review_store");
   const forget: { action: "forget"; kind: string; original: string }[] = [];
   const dialog = $<HTMLDialogElement>("saved");
   const removeBtn = el("button", { className: "primary", disabled: true, onclick: async () => { dialog.close(); await applyReview(forget, "Removing saved decisions…"); } }, "Remove");
@@ -559,8 +611,10 @@ $("rvSaved").onclick = async () => {
         : el("p", { className: "hint" }, "None"));
   dialog.replaceChildren(
     el("h2", {}, "Saved decisions"),
-    el("p", { className: "hint" }, "Replacements apply to this book. The dictionary and ignore list apply to every book."),
+    el("p", { className: "hint" }, "Replacements, titles and edits apply to this book. The dictionary and ignore list apply to every book."),
     section("Replacements in this book", Object.entries(st.replace).map(([a, b]) => [a, `${a} → ${b}`, "replace"])),
+    section("Chapter titles in this book", Object.entries(st.titles).map(([k, t]) => [k, `Chapter ${+k + 1}: ${t}`, "title"])),
+    section("Edited paragraphs in this book", Object.entries(st.edits).map(([k, t]) => [k, t.length > 80 ? t.slice(0, 80) + "…" : t, "edit"])),
     section("Dictionary words", st.dictionary.map((w) => [w, w, "dictionary"])),
     section("Ignored", st.ignore.map((w) => [w, w, "ignore"])),
     el("div", { className: "dialog-actions" }, el("button", { onclick: () => dialog.close() }, "Close"), removeBtn),

@@ -586,6 +586,24 @@ fn blit_image(l: &Layout, src: &str, x: f32, y: f32, iw: f32, ih: f32, gray: &mu
     }
 }
 
+/// (chapter, block) of the text line nearest to height `y` on page `n`, in the unrotated pixels of `render_page`.
+pub fn hit(l: &Layout, n: usize, y: f32) -> Option<(usize, usize)> {
+    l.pages.get(n)?
+        .items
+        .iter()
+        .filter_map(|p| match p {
+            Placed::Line(line) => {
+                let Item::Text(t) = &l.shaped.items[line.item] else { return None };
+                let mid = line.baseline - t.size * 0.35;
+                Some(((mid - y).abs(), t.size, line.item))
+            }
+            _ => None,
+        })
+        .filter(|(d, size, _)| *d <= *size)
+        .min_by(|a, b| a.0.total_cmp(&b.0))
+        .map(|(_, _, item)| l.shaped.meta[item])
+}
+
 /// Page as laid out (before orientation), 255 = white, already quantized to 1 or 2 bits.
 /// `overlay` marks lines that end in a TCC break (filled) or overflow (outlined) in the right margin.
 pub fn render_page(l: &Layout, n: usize, overlay: bool) -> Vec<u8> {
@@ -805,6 +823,9 @@ mod tests {
             let data_off = u64::from_le_bytes(out[0x20..0x28].try_into().unwrap()) as usize;
             assert_eq!(out.len(), data_off + pages * xtc::page_len(480, 800, two_bit));
             assert!(render_page(&l, 0, true).iter().any(|&g| g < 128), "page 0 has ink");
+            let Some(Placed::Line(first)) = l.pages[1].items.first() else { panic!("page 1 starts with text") };
+            assert_eq!(hit(&l, 1, first.baseline - 5.0), Some(l.shaped.meta[first.item]));
+            assert_eq!(hit(&l, 1, -500.0), None);
         }
     }
 

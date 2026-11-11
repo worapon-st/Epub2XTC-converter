@@ -106,3 +106,23 @@ def test_images_and_serve(tmp_path, monkeypatch):
     replies = [json.loads(l) for l in out.getvalue().decode().splitlines()]
     assert replies[0] == {"ok": "ready"} and replies[1]["ok"]["chapters"] and "error" in replies[2]
     assert replies[3]["ok"]["dictionary"] == ["หลัง"]
+
+
+def test_doubled_vowels_titles_and_edits(tmp_path):
+    from epub2xtc.review import Reviewer, apply_decisions, load_store
+
+    p = tmp_path / "e.epub"
+    with zipfile.ZipFile(p, "w") as z:
+        z.writestr("META-INF/container.xml", '<container xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="c.opf"/></rootfiles></container>')
+        z.writestr("c.opf", '<package xmlns="http://www.idpf.org/2007/opf"><metadata/><manifest><item id="a" href="a.xhtml"/></manifest><spine><itemref idref="a"/></spine></package>')
+        z.writestr("a.xhtml", "<html><body><h1>บทแรก</h1><p>ดีมากกว่าาเดิม ใส่แว่นตาาไป</p><p>ย่อหน้าสอง</p></body></html>")
+    store = load_store(tmp_path / "s.json")
+    issues = read_epub(str(p), Reviewer(store, "b"))["issues"]
+    fixes = {i["original"]: i["suggestions"] for i in issues if i["type"] == "encoding"}
+    assert fixes == {"มากกว่าา": ["มากกว่า"], "แว่นตาา": ["แว่นตา"]}
+
+    apply_decisions(store, "b", [{"action": "title", "original": "0", "replacement": "ชื่อใหม่"}, {"action": "edit", "original": "0:2", "replacement": "แก้ แล้ว"}])
+    ch = read_epub(str(p), Reviewer(store, "b"))["chapters"][0]
+    assert ch["title"] == "ชื่อใหม่" and [b["t"] for b in ch["blocks"]][1:] == ["ดีมากกว่าาเดิม ใส่แว่นตาาไป", "แก้ แล้ว"]
+    apply_decisions(store, "b", [{"action": "forget", "kind": "title", "original": "0"}, {"action": "forget", "kind": "edit", "original": "0:2"}])
+    assert store["books"]["b"] == {"titles": {}, "edits": {}}

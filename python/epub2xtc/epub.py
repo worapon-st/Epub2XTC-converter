@@ -42,7 +42,10 @@ def _blocks(el, kind: str, out: list, rv: Reviewer | None, base: str) -> None:
     buf = [el.text or ""]
 
     def flush():
-        text = re.sub(r"[ \t\r\n\f]+", " ", INVISIBLE.sub("", "".join(buf))).strip()
+        text = "".join(buf)
+        if rv and text.strip() and (edit := rv.edits.get(f"{rv.chapter}:{len(out)}")):
+            text = edit  # the user's own wording for this paragraph
+        text = re.sub(r"[ \t\r\n\f]+", " ", INVISIBLE.sub("", text)).strip()
         if text and rv:
             text = rv.fix(text)
             tokens = word_tokenize(text, engine="newmm", custom_dict=rv.trie, keep_whitespace=True)
@@ -94,7 +97,7 @@ def read_epub(path: str, rv: Reviewer | None = None) -> dict:
             rv.chapter = len(chapters)
         _blocks(doc.body, "p", blocks, rv, posixpath.dirname(name))
         if blocks:
-            title = next((b["t"] for b in blocks if b["k"] == "h"), f"Chapter {len(chapters) + 1}")
+            title = (rv and rv.titles.get(str(len(chapters)))) or next((b["t"] for b in blocks if b["k"] == "h"), f"Chapter {len(chapters) + 1}")
             chapters.append({"title": title, "blocks": blocks})
 
     meta = lambda name: (opf.findtext(f".//dc:{name}", "", NS) or "").strip()

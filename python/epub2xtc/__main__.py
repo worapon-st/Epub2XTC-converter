@@ -17,7 +17,8 @@ def handle(req: dict) -> dict:
         apply_decisions(store, book, req["decisions"])
         save_store(store)
     if req.get("cmd") == "store":
-        return {"dictionary": store["dictionary"], "ignore": store["ignore"], "replace": store["books"].get(book, {}).get("replace", {})}
+        mine = store["books"].get(book, {})
+        return {"dictionary": store["dictionary"], "ignore": store["ignore"], **{k: mine.get(k, {}) for k in ("replace", "titles", "edits")}}
     return read_epub(path, Reviewer(store, book))
 
 

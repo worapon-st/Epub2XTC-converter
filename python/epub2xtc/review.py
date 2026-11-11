@@ -17,7 +17,9 @@ _pn = importlib.import_module("pythainlp.spell.pn")  # `import pythainlp.spell.p
 THAI_WORD = re.compile(r"^[\u0e01-\u0e4e]+$")  # Thai letters and marks, no digits
 # doubled mark · tone before upper vowel · nikhahit+sara aa instead of sara am · two tone marks
 BAD_MARKS = re.compile(r"([\u0e31\u0e34-\u0e3a\u0e47-\u0e4e])\1|[\u0e48-\u0e4b][\u0e31\u0e34-\u0e37\u0e47]|\u0e4d[\u0e48-\u0e4b]?\u0e32|[\u0e48-\u0e4b]{2}")
+BAD_MARKS = re.compile(BAD_MARKS.pattern + "|(?P<v>[ะาำๅเแ])(?P=v)")  # doubled vowel: มากกว่าา, ทำำ, เเ for แ
 STORE = Path(os.environ.get("APPDATA", Path.home())) / "epub2xtc" / "review.json"
+PER_BOOK = {"title": "titles", "edit": "edits"}  # user overrides kept per book
 ORDER = {"encoding": 0, "spelling": 1, "unknown": 2}
 
 
@@ -55,10 +57,12 @@ def apply_decisions(store: dict, book: str, decisions: list[dict]) -> None:
         elif action == "ignore":
             if original not in store["ignore"]:
                 store["ignore"].append(original)
-        elif action == "forget":  # undo a stored decision: kind is replace | dictionary | ignore
+        elif action in PER_BOOK:  # title / edit: original is the chapter or "chapter:block" key
+            store["books"].setdefault(book, {}).setdefault(PER_BOOK[action], {})[original] = d["replacement"]
+        elif action == "forget":  # undo a stored decision: kind is replace | title | edit | dictionary | ignore
             kind = d["kind"]
-            if kind == "replace":
-                store["books"].get(book, {}).get("replace", {}).pop(original, None)
+            if kind in PER_BOOK or kind == "replace":
+                store["books"].get(book, {}).get(PER_BOOK.get(kind, kind), {}).pop(original, None)
             elif original in store[kind]:
                 store[kind].remove(original)
         else:
@@ -91,7 +95,10 @@ class Reviewer:
     def __init__(self, store: dict, book: str):
         self.words, self.trie = _words_and_trie(store["dictionary"])
         self.ignore = set(store["ignore"])
-        self.replace = store["books"].get(book, {}).get("replace", {})
+        mine = store["books"].get(book, {})
+        self.replace = mine.get("replace", {})
+        self.titles: dict[str, str] = mine.get("titles", {})  # chapter index -> title
+        self.edits: dict[str, str] = mine.get("edits", {})  # "chapter:block" -> paragraph text
         keys = sorted(self.replace, key=len, reverse=True)
         self._replace_re = re.compile("|".join(map(re.escape, keys))) if keys else None
         self._suggest_cache: dict[str, list[str]] = {}

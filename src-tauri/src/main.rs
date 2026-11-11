@@ -171,6 +171,7 @@ async fn layout(settings: engine::Settings, state: AppState<'_>) -> Result<Value
     let info = json!({
         "title": b.ir.title, "author": b.ir.author, "width": width, "height": height,
         "pages": l.pages.len(), "chapters": l.chapters, "report": l.report,
+        "chapterIds": l.chapters.iter().map(|(_, p)| l.pages[*p].chapter).collect::<Vec<_>>(),
     });
     b.layout = Some(l);
     Ok(info)
@@ -191,6 +192,15 @@ async fn locate(chapter: usize, block: usize, state: AppState<'_>) -> Result<Opt
     let mut app = state.lock().unwrap();
     let l = app.book()?.layout.as_ref().ok_or("no layout")?;
     Ok(l.block_pages.get(&(chapter, block)).copied())
+}
+
+/// The paragraph under a point on page `n`, for editing its text in place.
+#[tauri::command]
+async fn hit(n: usize, y: f32, state: AppState<'_>) -> Result<Option<Value>, String> {
+    let mut app = state.lock().unwrap();
+    let b = app.book()?;
+    let l = b.layout.as_ref().ok_or("no layout")?;
+    Ok(engine::hit(l, n, y).map(|(c, i)| json!({ "chapter": c, "block": i, "text": b.ir.chapters[c].blocks[i].t })))
 }
 
 fn write_xtc(b: &Book, path: &str) -> Result<(), String> {
@@ -280,7 +290,7 @@ fn main() {
         .plugin(tauri_plugin_dialog::init())
         .manage(Mutex::new(App::default()))
         .invoke_handler(tauri::generate_handler![
-            open_books, select_book, remove_book, thai_fonts, apply_review, review_store, layout, page, locate, export, export_page, export_all
+            open_books, select_book, remove_book, thai_fonts, apply_review, review_store, layout, page, locate, hit, export, export_page, export_all
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

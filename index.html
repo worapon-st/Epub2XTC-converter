@@ -26,12 +26,13 @@
       <aside id="settings" aria-label="Settings"></aside>
 
       <section id="preview" class="view">
-        <div class="stage"><canvas id="page" width="480" height="800"></canvas></div>
+        <div class="stage"><canvas id="page" width="480" height="800" title="Double-click a paragraph to edit its text"></canvas></div>
         <nav class="pager">
           <button id="prev" aria-label="Previous page">◀</button>
           <span id="pos">0 / 0</span>
           <button id="next" aria-label="Next page">▶</button>
           <select id="chapters" aria-label="Chapter"></select>
+          <button id="renameChapter" class="ghost" title="Rename this chapter">Rename</button>
           <label class="toggle"><input id="overlay" type="checkbox" /> Show TCC breaks</label>
         </nav>
       </section>
