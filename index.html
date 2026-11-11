@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>EPUB2XTC</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <header>
+      <strong>EPUB2XTC</strong>
+      <span id="book">No book open</span>
+      <button id="open">Open EPUB</button>
+      <button id="reviewTab" disabled>Review</button>
+      <button id="export" class="primary" disabled>Export</button>
+    </header>
+    <main>
+      <aside>
+        <label>Device
+          <select id="device">
+            <option value="x4">Xteink X4 · 480×800</option>
+            <option value="x4pro">Xteink X4 Pro · 480×800</option>
+            <option value="x3">Xteink X3 · 528×792</option>
+          </select>
+        </label>
+        <label>Font file <input id="fontPath" value="C:\Windows\Fonts\LeelawUI.ttf" /></label>
+        <label>Font size (px) <input id="fontSize" type="number" value="22" min="10" max="60" /></label>
+        <label>Line height (%) <input id="lineHeight" type="number" value="160" min="100" max="300" /></label>
+        <label>Margin (px) <input id="margin" type="number" value="16" min="0" max="80" /></label>
+        <label class="row"><input id="justify" type="checkbox" checked /> Justify (Thai word gaps)</label>
+        <label class="row"><input id="twoBit" type="checkbox" checked /> High quality 2-bit (XTCH)</label>
+        <p id="status"></p>
+      </aside>
+      <section id="review" hidden>
+        <div class="review-bar">
+          <span id="reviewCount"></span>
+          <span class="hint">Enter accept · D add to dictionary · I ignore · Z undo · ↑↓ move</span>
+          <button id="applyReview" class="primary" disabled>Apply decisions</button>
+        </div>
+        <ol id="issues"></ol>
+      </section>
+      <section id="preview">
+        <canvas id="page" width="480" height="800"></canvas>
+        <nav>
+          <button id="prev" aria-label="Previous page">◀</button>
+          <span id="pos">0 / 0</span>
+          <button id="next" aria-label="Next page">▶</button>
+          <select id="chapters" aria-label="Chapter"></select>
+        </nav>
+      </section>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

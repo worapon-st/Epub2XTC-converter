@@ -1,0 +1,53 @@
+:root {
+  --bg: #fafafa;
+  --surface: #fff;
+  --line: #e6e6e6;
+  --muted: #8a8a8a;
+  --text: #111;
+  font: 14px/1.5 "Leelawadee UI", "Segoe UI", system-ui, sans-serif;
+  color: var(--text);
+  background: var(--bg);
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; height: 100vh; display: flex; flex-direction: column; }
+header { display: flex; gap: 12px; align-items: center; padding: 10px 16px; border-bottom: 1px solid var(--line); background: var(--surface); }
+header #book { flex: 1; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+main { flex: 1; display: flex; min-height: 0; }
+aside { width: 280px; padding: 16px; border-right: 1px solid var(--line); background: var(--surface); display: flex; flex-direction: column; gap: 12px; overflow: auto; }
+label { display: flex; flex-direction: column; gap: 4px; color: var(--muted); font-size: 12px; }
+label.row { flex-direction: row; align-items: center; gap: 8px; color: var(--text); font-size: 14px; }
+input, select, button { font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; }
+input[type="checkbox"] { accent-color: var(--text); }
+button { cursor: pointer; }
+button:hover:not(:disabled) { border-color: var(--text); }
+button:disabled { color: var(--muted); cursor: default; }
+button.primary { background: var(--text); color: var(--surface); border-color: var(--text); }
+button.primary:disabled { background: var(--line); border-color: var(--line); }
+#status { color: var(--muted); font-size: 12px; margin: 0; white-space: pre-wrap; }
+section { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 16px; min-width: 0; }
+canvas { max-height: calc(100vh - 140px); max-width: 100%; border: 10px solid #222; border-radius: 14px; background: #fff; image-rendering: pixelated; }
+nav { display: flex; gap: 8px; align-items: center; }
+nav #pos { min-width: 80px; text-align: center; font-variant-numeric: tabular-nums; }
+nav select { max-width: 260px; }
+
+/* review */
+#review { align-items: stretch; justify-content: flex-start; padding: 0; overflow: hidden; }
+.review-bar { display: flex; gap: 16px; align-items: center; padding: 10px 16px; border-bottom: 1px solid var(--line); background: var(--surface); }
+.review-bar .hint { flex: 1; color: var(--muted); font-size: 12px; }
+#issues { list-style: none; margin: 0; padding: 12px 16px; overflow: auto; display: flex; flex-direction: column; gap: 8px; }
+.issue { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; outline: none; }
+.issue:focus-within { border-color: var(--text); }
+.issue.done { color: var(--muted); }
+.issue.done .actions { display: none; }
+.issue .head { display: flex; gap: 10px; align-items: baseline; }
+.issue .tag { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; border: 1px solid var(--line); border-radius: 4px; padding: 0 6px; }
+.issue .head b { font-size: 18px; }
+.issue .count, .issue .decision { color: var(--muted); font-size: 12px; }
+.issue .ctx { font-size: 15px; }
+.issue mark { background: none; color: inherit; font-weight: 700; text-decoration: underline 2px; text-underline-offset: 4px; }
+.issue .actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.issue .actions input { width: 200px; font-size: 16px; }
+.issue .sugg { font-size: 15px; padding: 2px 8px; }
+#issues:empty::after { content: "No issues. Every word is known and encoded correctly."; color: var(--muted); }
+.issue .codes { font-size: 16px; letter-spacing: .1em; white-space: pre; color: var(--muted); }
