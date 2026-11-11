@@ -1,7 +1,26 @@
+# dependencies and build output
 node_modules/
 dist/
 src-tauri/target/
 src-tauri/gen/
 python/.venv/
+python/*.egg-info/
 __pycache__/
 .pytest_cache/
+
+# converter output
+*.xtc
+*.xtch
+*.xtg
+*.xth
+
+# local tooling, editors, OS
+.claude/
+.vscode/
+.idea/
+*.log
+.env
+.env.*
+Thumbs.db
+Desktop.ini
+.DS_Store
