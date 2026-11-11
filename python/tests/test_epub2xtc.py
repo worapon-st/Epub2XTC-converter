@@ -56,7 +56,7 @@ def test_review_detects_groups_and_applies(tmp_path):
         out = []
         for t in texts:
             t = rv.fix(t)
-            rv.scan(t, word_tokenize(t, engine="newmm", custom_dict=rv.trie, keep_whitespace=True))
+            rv.scan(t, word_tokenize(t, engine="newmm", custom_dict=rv.trie, keep_whitespace=True), (0, len(out)))
             out.append(t)
         return rv.result(), out
 
@@ -76,3 +76,33 @@ def test_review_detects_groups_and_applies(tmp_path):
     save_store(store, store_path)
     issues, out = run(load_store(store_path))
     assert issues == [] and out[0] == "ผมไปโรงพยาบาลเมื่อวาน" and out[2].startswith("เด็กเล่น")
+
+    assert by_type["spelling"]["contexts"][1][3:] == [0, 1]  # chapter, block for jump-to-page
+
+    apply_decisions(store, "book", [{"action": "forget", "kind": "replace", "original": "โรงพยบาล"}])
+    assert "โรงพยบาล" not in store["books"]["book"]["replace"]
+
+
+def test_images_and_serve(tmp_path, monkeypatch):
+    import io, json
+    from epub2xtc import __main__ as cli, review
+
+    p = tmp_path / "i.epub"
+    with zipfile.ZipFile(p, "w") as z:
+        z.writestr("META-INF/container.xml", '<container xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OPS/c.opf"/></rootfiles></container>')
+        z.writestr("OPS/c.opf", '<package xmlns="http://www.idpf.org/2007/opf"><metadata/><manifest><item id="a" href="text/a.xhtml"/></manifest><spine><itemref idref="a"/></spine></package>')
+        z.writestr("OPS/text/a.xhtml", '<html><body><p>ก่อน<img src="../img/a%20b.png"/>หลัง</p><svg><image xlink:href="../img/c.jpg"/></svg></body></html>')
+    blocks = read_epub(str(p))["chapters"][0]["blocks"]
+    assert [(b["k"], b.get("src") or b["t"]) for b in blocks] == [("p", "ก่อน"), ("img", "OPS/img/a b.png"), ("p", "หลัง"), ("img", "OPS/img/c.jpg")]
+
+    monkeypatch.setattr(review, "STORE", tmp_path / "store.json")
+    monkeypatch.setattr(cli, "load_store", lambda: review.load_store(tmp_path / "store.json"))
+    monkeypatch.setattr(cli, "save_store", lambda s: review.save_store(s, tmp_path / "store.json"))
+    lines = [json.dumps({"path": str(p)}), json.dumps({"path": "missing.epub"}), json.dumps({"path": str(p), "cmd": "store", "decisions": [{"action": "dictionary", "original": "หลัง"}]})]
+    out = io.BytesIO()
+    monkeypatch.setattr(cli.sys, "stdin", type("S", (), {"buffer": io.BytesIO(chr(10).join(lines).encode())})())
+    monkeypatch.setattr(cli.sys, "stdout", type("S", (), {"buffer": out})())
+    cli.serve()
+    replies = [json.loads(l) for l in out.getvalue().decode().splitlines()]
+    assert replies[0] == {"ok": "ready"} and replies[1]["ok"]["chapters"] and "error" in replies[2]
+    assert replies[3]["ok"]["dictionary"] == ["หลัง"]

@@ -64,6 +64,7 @@ pub struct Meta<'a> {
     pub author: &'a str,
     pub lang: &'a str,
     pub chapters: &'a [(String, u16, u16)],
+    pub cover_page: u16, // 0xFFFF = none
 }
 
 /// Streams the container; `page(i)` returns one encoded XTG/XTH page.
@@ -98,7 +99,7 @@ pub fn write_xtc(
     v.extend(fixed("EPUB2XTC", 32));
     v.extend(fixed(meta.lang, 16));
     v.extend(now.to_le_bytes());
-    v.extend(0xFFFFu16.to_le_bytes()); // coverPage: none
+    v.extend(meta.cover_page.to_le_bytes());
     v.extend((meta.chapters.len() as u16).to_le_bytes());
     v.extend([0u8; 8]);
 

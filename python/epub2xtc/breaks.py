@@ -4,16 +4,16 @@ import re
 from pythainlp.tokenize import word_tokenize
 from pythainlp.tokenize.tcc import tcc_pos
 
-# Penalties the Rust line breaker adds per break; positions not listed are forbidden.
-SPACE, WORD, TCC = 0, 20, 600
+# Break classes; Rust turns them into penalties the user can tune. Positions not listed are forbidden.
+SPACE, WORD, TCC = 0, 1, 2
 
-THAI = re.compile(r"[฀-๿]")
-NO_LINE_START = set("ๆฯ)]}”’.,!?:;%…")
-NO_LINE_END = set("([{“‘")
+THAI = re.compile(r"[\u0e00-\u0e7f]")
+NO_LINE_START = set("\u0e46\u0e2f)]}\u201d\u2019.,!?:;%\u2026")  # ๆ ฯ closing marks
+NO_LINE_END = set("([{\u201c\u2018")
 
 
 def breaks(text: str, tokens: list[str] | None = None) -> list[tuple[int, int]]:
-    """Return sorted (char_offset, penalty); offset is where the new line would start.
+    """Return sorted (char_offset, class); offset is where the new line would start.
     `tokens` must concatenate to `text` (word_tokenize with keep_whitespace=True)."""
     out: dict[int, int] = {}
     pos = 0
@@ -30,11 +30,11 @@ def breaks(text: str, tokens: list[str] | None = None) -> list[tuple[int, int]]:
                     out.setdefault(pos + p, TCC)
         pos += len(tok)
 
-    def allowed(p: int, pen: int) -> bool:
+    def allowed(p: int, cls: int) -> bool:
         if text[p] in NO_LINE_START:  # also covers "เด็ก ๆ": the space before ๆ is not a break
             return False
-        if pen == SPACE:
+        if cls == SPACE:
             return True
         return text[p - 1] not in NO_LINE_END and not (text[p - 1].isdigit() and text[p].isdigit())
 
-    return sorted((p, pen) for p, pen in out.items() if allowed(p, pen))
+    return sorted((p, cls) for p, cls in out.items() if allowed(p, cls))

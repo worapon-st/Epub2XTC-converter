@@ -23,6 +23,7 @@ BLOCKS = HEADINGS | {
     "section", "article", "aside", "header", "footer", "body", "ul", "ol", "table", "tr",
 }
 SKIP = {"script", "style", "head", "title"}
+IMAGES = {"img", "image"}
 XML_DECL = re.compile(r"^\s*<\?xml[^>]*\?>")
 INVISIBLE = re.compile("[\u200b\u200c\u00ad\ufeff]")
 
@@ -31,7 +32,13 @@ def _tag(el) -> str:
     return el.tag.rsplit("}", 1)[-1].lower() if isinstance(el.tag, str) else ""
 
 
-def _blocks(el, kind: str, out: list, rv: Reviewer | None) -> None:
+def _image(el, base: str, out: list) -> None:
+    src = el.get("src") or el.get("xlink:href") or el.get("href")
+    if src and not src.startswith("data:"):  # shortcut: inline data: URIs are skipped
+        out.append({"k": "img", "src": posixpath.normpath(posixpath.join(base, unquote(src.split("#")[0])))})
+
+
+def _blocks(el, kind: str, out: list, rv: Reviewer | None, base: str) -> None:
     buf = [el.text or ""]
 
     def flush():
@@ -39,7 +46,7 @@ def _blocks(el, kind: str, out: list, rv: Reviewer | None) -> None:
         if text and rv:
             text = rv.fix(text)
             tokens = word_tokenize(text, engine="newmm", custom_dict=rv.trie, keep_whitespace=True)
-            rv.scan(text, tokens)
+            rv.scan(text, tokens, (rv.chapter, len(out)))
             out.append({"k": kind, "t": text, "b": breaks(text, tokens)})
         elif text:
             out.append({"k": kind, "t": text, "b": breaks(text)})
@@ -51,9 +58,15 @@ def _blocks(el, kind: str, out: list, rv: Reviewer | None) -> None:
             pass
         elif t == "br":
             flush()
+        elif t in IMAGES:
+            flush()
+            _image(ch, base, out)
         elif t in BLOCKS:
             flush()
-            _blocks(ch, "h" if t in HEADINGS else kind if kind == "h" else "p", out, rv)
+            _blocks(ch, "h" if t in HEADINGS else kind if kind == "h" else "p", out, rv, base)
+        elif t == "svg" or any(_tag(d) in IMAGES for d in ch.iterdescendants()):
+            flush()  # inline wrapper around an image: treat as a container
+            _blocks(ch, kind, out, rv, base)
         else:  # shortcut: <br> nested inside inline elements doesn't split the paragraph
             buf.append("".join(ch.itertext()))
         buf.append(ch.tail or "")
@@ -72,11 +85,14 @@ def read_epub(path: str, rv: Reviewer | None = None) -> dict:
         href = items.get(ref.get("idref"))
         if not href:
             continue
-        raw = z.read(posixpath.normpath(posixpath.join(base, unquote(href))))
+        name = posixpath.normpath(posixpath.join(base, unquote(href)))
+        raw = z.read(name)
         # shortcut: assumes UTF-8 XHTML (EPUB default); lxml.html would otherwise guess latin-1
         doc = lxml.html.document_fromstring(XML_DECL.sub("", raw.decode("utf-8-sig", "replace")))
         blocks: list = []
-        _blocks(doc.body, "p", blocks, rv)
+        if rv:
+            rv.chapter = len(chapters)
+        _blocks(doc.body, "p", blocks, rv, posixpath.dirname(name))
         if blocks:
             title = next((b["t"] for b in blocks if b["k"] == "h"), f"Chapter {len(chapters) + 1}")
             chapters.append({"title": title, "blocks": blocks})

@@ -7,47 +7,62 @@
   </head>
   <body>
     <header>
-      <strong>EPUB2XTC</strong>
-      <span id="book">No book open</span>
-      <button id="open">Open EPUB</button>
-      <button id="reviewTab" disabled>Review</button>
-      <button id="export" class="primary" disabled>Export</button>
+      <strong class="brand">EPUB2XTC</strong>
+      <select id="books" aria-label="Open books" disabled><option>No book open</option></select>
+      <button id="open" class="primary">Open EPUB…</button>
+      <button id="closeBook" class="ghost" disabled>Close</button>
+      <nav class="tabs" role="tablist">
+        <button data-tab="preview" class="on">Preview</button>
+        <button data-tab="review" id="reviewTab">Review</button>
+        <button data-tab="report" id="reportTab">TCC report</button>
+      </nav>
+      <div class="exports">
+        <button id="exportPage" disabled title="Current page as XTG / XTH">Export page</button>
+        <button id="exportAll" disabled title="Every open book into a folder">Export all</button>
+        <button id="export" class="primary" disabled>Export book</button>
+      </div>
     </header>
     <main>
-      <aside>
-        <label>Device
-          <select id="device">
-            <option value="x4">Xteink X4 · 480×800</option>
-            <option value="x4pro">Xteink X4 Pro · 480×800</option>
-            <option value="x3">Xteink X3 · 528×792</option>
-          </select>
-        </label>
-        <label>Font file <input id="fontPath" value="C:\Windows\Fonts\LeelawUI.ttf" /></label>
-        <label>Font size (px) <input id="fontSize" type="number" value="22" min="10" max="60" /></label>
-        <label>Line height (%) <input id="lineHeight" type="number" value="160" min="100" max="300" /></label>
-        <label>Margin (px) <input id="margin" type="number" value="16" min="0" max="80" /></label>
-        <label class="row"><input id="justify" type="checkbox" checked /> Justify (Thai word gaps)</label>
-        <label class="row"><input id="twoBit" type="checkbox" checked /> High quality 2-bit (XTCH)</label>
-        <p id="status"></p>
-      </aside>
-      <section id="review" hidden>
-        <div class="review-bar">
-          <span id="reviewCount"></span>
-          <span class="hint">Enter accept · D add to dictionary · I ignore · Z undo · ↑↓ move</span>
-          <button id="applyReview" class="primary" disabled>Apply decisions</button>
-        </div>
-        <ol id="issues"></ol>
-      </section>
-      <section id="preview">
-        <canvas id="page" width="480" height="800"></canvas>
-        <nav>
+      <aside id="settings" aria-label="Settings"></aside>
+
+      <section id="preview" class="view">
+        <div class="stage"><canvas id="page" width="480" height="800"></canvas></div>
+        <nav class="pager">
           <button id="prev" aria-label="Previous page">◀</button>
           <span id="pos">0 / 0</span>
           <button id="next" aria-label="Next page">▶</button>
           <select id="chapters" aria-label="Chapter"></select>
+          <label class="toggle"><input id="overlay" type="checkbox" /> Show TCC breaks</label>
         </nav>
       </section>
+
+      <section id="review" class="view" hidden>
+        <div class="toolbar">
+          <input id="rvSearch" type="search" placeholder="Search words or context" />
+          <label>Group <select id="rvGroup"><option value="type">By type</option><option value="status">By status</option><option value="none">None</option></select></label>
+          <label>Sort <select id="rvSort"><option value="count">Most frequent</option><option value="book">Book order</option><option value="alpha">A–Z</option></select></label>
+          <div class="seg" id="rvFilter"><button data-v="all" class="on">All</button><button data-v="pending">Pending</button><button data-v="decided">Decided</button></div>
+          <span class="spacer"></span>
+          <button id="rvUndo" title="Undo (Ctrl+Z)" disabled>↶ Undo</button>
+          <button id="rvRedo" title="Redo (Ctrl+Y)" disabled>↷ Redo</button>
+        </div>
+        <div class="toolbar sub">
+          <span id="rvCount"></span>
+          <span class="hint">Enter accept · D dictionary · I ignore · X clear · ↑↓ move · Ctrl+Z / Ctrl+Y</span>
+          <span class="spacer"></span>
+          <button id="rvAcceptEncoding">Accept all encoding fixes</button>
+          <button id="rvSaved">Saved decisions…</button>
+          <button id="rvApply" class="primary" disabled>Apply</button>
+        </div>
+        <div id="rvList"></div>
+      </section>
+
+      <section id="report" class="view" hidden>
+        <div id="reportBody"><p class="empty">Open a book to see how its lines break.</p></div>
+      </section>
     </main>
+    <footer id="status">Ready</footer>
+    <dialog id="saved"></dialog>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
